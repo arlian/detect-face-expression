@@ -10,9 +10,26 @@
   <main>
     <h1>Face Expression Detector</h1>
     <p id="status">Loading models…</p>
-    <div id="video-container">
-      <video id="video" autoplay muted playsinline></video>
-      <canvas id="overlay"></canvas>
+    <div id="layout">
+      <div id="video-container">
+        <video id="video" autoplay muted playsinline></video>
+        <canvas id="overlay"></canvas>
+      </div>
+
+      <div id="side-panel">
+        <section id="meter-panel">
+          <h2>Expression Meter</h2>
+          <div id="meters"></div>
+        </section>
+
+        <section id="game-panel">
+          <h2>Face Challenge</h2>
+          <p id="game-target">Press Start and make the face shown here!</p>
+          <p id="game-timer"></p>
+          <button id="game-start">Start</button>
+          <ol id="leaderboard"></ol>
+        </section>
+      </div>
     </div>
   </main>
 
