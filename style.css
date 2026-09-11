@@ -188,3 +188,60 @@ main {
   background: #374151;
   color: #f3f4f6;
 }
+
+#duel-status {
+  font-size: 0.9rem;
+  min-height: 1.4em;
+  margin: 0 0 0.25rem;
+}
+
+#duel-target {
+  font-size: 1.1rem;
+  font-weight: 600;
+  text-transform: capitalize;
+  min-height: 1.4em;
+  margin: 0 0 0.75rem;
+}
+
+#duel-players {
+  margin-bottom: 0.85rem;
+}
+
+.duel-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+  font-size: 0.85rem;
+}
+
+.duel-name {
+  width: 28px;
+  flex-shrink: 0;
+  font-weight: 700;
+}
+
+.duel-score {
+  width: 20px;
+  flex-shrink: 0;
+  text-align: right;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+#duel-start {
+  background: #22d3ee;
+  color: #111827;
+  border: none;
+  border-radius: 6px;
+  padding: 0.5rem 1rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+#duel-start:disabled {
+  background: #4b5563;
+  color: #9ca3af;
+  cursor: default;
+}

@@ -12,11 +12,18 @@ const leaderboardEl = document.getElementById("leaderboard");
 const modeButtons = Array.from(document.querySelectorAll(".mode-btn"));
 const soloPanelEl = document.getElementById("solo-panel");
 const duelPanelEl = document.getElementById("duel-panel");
+const duelStatusEl = document.getElementById("duel-status");
+const duelTargetEl = document.getElementById("duel-target");
+const duelPlayersEl = document.getElementById("duel-players");
+const duelStartBtn = document.getElementById("duel-start");
 
 const LEADERBOARD_KEY = "faceExpressionGameLeaderboard";
 const MATCH_HOLD_MS = 400;
 const ROAST_COOLDOWN_MS = 1200;
 
+const DUEL_COUNTDOWN_MS = 3000;
+const DUEL_ROUND_END_MS = 2000;
+const DUEL_WIN_SCORE = 2; // best of three
 const PLAYER_NAMES = ["P1", "P2"];
 const PLAYER_COLORS = ["#22d3ee", "#f472b6"];
 
@@ -205,6 +212,52 @@ function updateGame(topExpression, now) {
   }
 }
 
+// --- Duel mode -------------------------------------------------------------
+
+const duel = {
+  phase: "idle", // idle | countdown | live | roundEnd
+  target: null,
+  targetEmoji: "",
+  phaseStart: 0,
+  scores: [0, 0],
+  holdStart: [null, null],
+  roundWinner: null,
+};
+
+function buildDuelPlayers() {
+  PLAYER_NAMES.forEach((name, index) => {
+    const row = document.createElement("div");
+    row.className = "duel-row";
+    row.innerHTML = `
+      <span class="duel-name" id="duel-name-${index}">${name}</span>
+      <div class="meter-track">
+        <div class="meter-fill" id="duel-fill-${index}"></div>
+      </div>
+      <span class="duel-score" id="duel-score-${index}">0</span>
+    `;
+    row.querySelector(".duel-name").style.color = PLAYER_COLORS[index];
+    row.querySelector(".duel-score").style.color = PLAYER_COLORS[index];
+    row
+      .querySelector(".meter-fill")
+      .style.setProperty("background", PLAYER_COLORS[index]);
+    duelPlayersEl.appendChild(row);
+  });
+}
+
+function renderDuelPlayers(players) {
+  PLAYER_NAMES.forEach((_, index) => {
+    const player = players[index];
+    const value =
+      player && duel.target ? player.expressions[duel.target] || 0 : 0;
+    document.getElementById(`duel-fill-${index}`).style.width = `${value * 100}%`;
+    document.getElementById(`duel-score-${index}`).textContent =
+      duel.scores[index];
+    document.getElementById(`duel-name-${index}`).style.opacity = player
+      ? "1"
+      : "0.35";
+  });
+}
+
 // Players are assigned left-to-right on screen, so P1 is always the face on
 // the left. Anyone beyond the first two faces is a spectator.
 function assignPlayers(boxes) {
@@ -215,6 +268,110 @@ function assignPlayers(boxes) {
   return players;
 }
 
+function beginCountdown(now) {
+  duel.phase = "countdown";
+  duel.phaseStart = now;
+  duel.target = null;
+  duel.holdStart = [null, null];
+  duelTargetEl.textContent = "";
+}
+
+function beginRound(now) {
+  duel.phase = "live";
+  duel.phaseStart = now;
+  duel.target = pickRandom(CHALLENGE_EXPRESSIONS);
+  duel.targetEmoji = pickRandom(EXPRESSION_EMOJIS[duel.target]);
+  duel.holdStart = [null, null];
+}
+
+function startDuel() {
+  duel.scores = [0, 0];
+  duel.roundWinner = null;
+  beginCountdown(performance.now());
+  duelStartBtn.disabled = true;
+  duelStartBtn.textContent = "Duel in progress…";
+}
+
+function resetDuel() {
+  duel.phase = "idle";
+  duel.target = null;
+  duel.scores = [0, 0];
+  duel.holdStart = [null, null];
+  duel.roundWinner = null;
+  duelStatusEl.textContent =
+    "Two players, one face each. First to hit the target wins the round.";
+  duelTargetEl.textContent = "";
+  duelStartBtn.disabled = false;
+  duelStartBtn.textContent = "Start Duel";
+  renderDuelPlayers([]);
+}
+
+function endDuel(now) {
+  const winner = duel.roundWinner;
+  duel.phase = "idle";
+  duel.target = null;
+  duel.phaseStart = now;
+  duelStatusEl.textContent = `🏆 ${PLAYER_NAMES[winner]} wins the duel ${duel.scores[0]}–${duel.scores[1]}!`;
+  duelTargetEl.textContent = "";
+  duelStartBtn.disabled = false;
+  duelStartBtn.textContent = "Rematch";
+}
+
+function updateDuel(players, now) {
+  renderDuelPlayers(players);
+  if (duel.phase === "idle") return;
+
+  // Both faces have to stay in frame, otherwise the remaining player would
+  // slide into P1's slot and could be credited for the wrong face.
+  if (players.length < 2) {
+    duel.holdStart = [null, null];
+    duel.phaseStart = now; // freeze the clock until everyone is back
+    duelStatusEl.textContent = "Waiting for two faces…";
+    return;
+  }
+
+  if (duel.phase === "countdown") {
+    const remaining = DUEL_COUNTDOWN_MS - (now - duel.phaseStart);
+    if (remaining > 0) {
+      duelStatusEl.textContent = `Get ready… ${Math.ceil(remaining / 1000)}`;
+      return;
+    }
+    beginRound(now);
+  }
+
+  if (duel.phase === "live") {
+    duelStatusEl.textContent = "Go! First to hold it wins the round.";
+    duelTargetEl.textContent = `${duel.targetEmoji} ${duel.target}`;
+
+    for (let index = 0; index < PLAYER_NAMES.length; index++) {
+      if (players[index].topExpression !== duel.target) {
+        duel.holdStart[index] = null;
+        continue;
+      }
+      if (duel.holdStart[index] === null) duel.holdStart[index] = now;
+      if (now - duel.holdStart[index] >= MATCH_HOLD_MS) {
+        duel.scores[index] += 1;
+        duel.roundWinner = index;
+        if (duel.scores[index] >= DUEL_WIN_SCORE) {
+          endDuel(now);
+        } else {
+          duel.phase = "roundEnd";
+          duel.phaseStart = now;
+        }
+        renderDuelPlayers(players);
+        return;
+      }
+    }
+    return;
+  }
+
+  if (duel.phase === "roundEnd") {
+    duelStatusEl.textContent = `${PLAYER_NAMES[duel.roundWinner]} takes the round — ${duel.scores[0]}–${duel.scores[1]}`;
+    duelTargetEl.textContent = "";
+    if (now - duel.phaseStart >= DUEL_ROUND_END_MS) beginCountdown(now);
+  }
+}
+
 function setMode(next) {
   mode = next;
   modeButtons.forEach((btn) =>
@@ -223,6 +380,7 @@ function setMode(next) {
   soloPanelEl.hidden = next !== "solo";
   duelPanelEl.hidden = next !== "duel";
   resetGame();
+  resetDuel();
 }
 
 const roast = { expression: null, text: "", changedAt: 0 };
@@ -246,8 +404,10 @@ async function start() {
   ]);
 
   buildMeters();
+  buildDuelPlayers();
   renderLeaderboard(game.leaderboard);
   gameStartBtn.addEventListener("click", startGame);
+  duelStartBtn.addEventListener("click", startDuel);
   modeButtons.forEach((btn) =>
     btn.addEventListener("click", () => setMode(btn.dataset.mode))
   );
@@ -308,7 +468,7 @@ function detectLoop() {
     updateMeters(primary ? primary.expressions : null);
 
     if (mode === "duel") {
-      assignPlayers(latestBoxes);
+      updateDuel(assignPlayers(latestBoxes), now);
     } else {
       updateRoast(primary ? primary.topExpression : null, now);
       updateGame(primary ? primary.topExpression : null, now);
@@ -342,6 +502,17 @@ function detectLoop() {
         ? `${PLAYER_NAMES[player]} · ${topExpression}`
         : topExpression;
       drawBoxLabel(x, y, width, label, color);
+
+      if (mode === "duel" && duel.phase === "live" && isPlayer) {
+        const hit = topExpression === duel.target;
+        drawBoxLabel(
+          x,
+          y - 24,
+          width,
+          hit ? `${duel.targetEmoji} holding!` : `need ${duel.target}`,
+          hit ? "#4ade80" : "#e5e7eb"
+        );
+      }
 
       if (mode === "solo" && index === 0 && roast.text) {
         drawBoxLabel(x, y - 24, width, roast.text, "#fef08a");
