@@ -9,6 +9,9 @@ const gameTargetEl = document.getElementById("game-target");
 const gameTimerEl = document.getElementById("game-timer");
 const gameStartBtn = document.getElementById("game-start");
 const leaderboardEl = document.getElementById("leaderboard");
+const modeButtons = Array.from(document.querySelectorAll(".mode-btn"));
+const soloPanelEl = document.getElementById("solo-panel");
+const duelPanelEl = document.getElementById("duel-panel");
 
 const LEADERBOARD_KEY = "faceExpressionGameLeaderboard";
 const MATCH_HOLD_MS = 400;
@@ -81,6 +84,8 @@ const ROAST_LINES = {
 
 const EXPRESSION_LIST = Object.keys(EXPRESSION_EMOJIS);
 const CHALLENGE_EXPRESSIONS = EXPRESSION_LIST.filter((e) => e !== "neutral");
+
+let mode = "solo";
 
 function pickRandom(arr) {
   return arr[Math.floor(Math.random() * arr.length)];
@@ -160,6 +165,15 @@ function startGame() {
   gameStartBtn.textContent = "Go!";
 }
 
+function resetGame() {
+  game.active = false;
+  game.matchStartTime = null;
+  gameTargetEl.textContent = "Press Start and make the face shown here!";
+  gameTimerEl.textContent = "";
+  gameStartBtn.disabled = false;
+  gameStartBtn.textContent = "Start";
+}
+
 function updateGame(topExpression, now) {
   if (!game.active) return;
 
@@ -188,6 +202,16 @@ function updateGame(topExpression, now) {
   }
 }
 
+function setMode(next) {
+  mode = next;
+  modeButtons.forEach((btn) =>
+    btn.classList.toggle("is-active", btn.dataset.mode === next)
+  );
+  soloPanelEl.hidden = next !== "solo";
+  duelPanelEl.hidden = next !== "duel";
+  resetGame();
+}
+
 const roast = { expression: null, text: "", changedAt: 0 };
 
 function updateRoast(topExpression, now) {
@@ -211,6 +235,9 @@ async function start() {
   buildMeters();
   renderLeaderboard(game.leaderboard);
   gameStartBtn.addEventListener("click", startGame);
+  modeButtons.forEach((btn) =>
+    btn.addEventListener("click", () => setMode(btn.dataset.mode))
+  );
 
   statusEl.textContent = "Requesting camera access…";
 
@@ -266,6 +293,7 @@ function detectLoop() {
 
     const primary = latestBoxes[0] || null;
     updateMeters(primary ? primary.expressions : null);
+
     updateRoast(primary ? primary.topExpression : null, now);
     updateGame(primary ? primary.topExpression : null, now);
 
@@ -291,7 +319,7 @@ function detectLoop() {
       ctx.strokeRect(x, y, width, height);
       drawBoxLabel(x, y, width, topExpression, color);
 
-      if (index === 0 && roast.text) {
+      if (mode === "solo" && index === 0 && roast.text) {
         drawBoxLabel(x, y - 24, width, roast.text, "#fef08a");
       }
     });

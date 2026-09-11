@@ -24,10 +24,22 @@
 
         <section id="game-panel">
           <h2>Face Challenge</h2>
-          <p id="game-target">Press Start and make the face shown here!</p>
-          <p id="game-timer"></p>
-          <button id="game-start">Start</button>
-          <ol id="leaderboard"></ol>
+
+          <div id="mode-toggle">
+            <button class="mode-btn is-active" data-mode="solo">Solo</button>
+            <button class="mode-btn" data-mode="duel">Duel</button>
+          </div>
+
+          <div id="solo-panel">
+            <p id="game-target">Press Start and make the face shown here!</p>
+            <p id="game-timer"></p>
+            <button id="game-start">Start</button>
+            <ol id="leaderboard"></ol>
+          </div>
+
+          <div id="duel-panel" hidden>
+            <p>Duel mode is on its way.</p>
+          </div>
         </section>
       </div>
     </div>
