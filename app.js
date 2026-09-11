@@ -17,6 +17,9 @@ const LEADERBOARD_KEY = "faceExpressionGameLeaderboard";
 const MATCH_HOLD_MS = 400;
 const ROAST_COOLDOWN_MS = 1200;
 
+const PLAYER_NAMES = ["P1", "P2"];
+const PLAYER_COLORS = ["#22d3ee", "#f472b6"];
+
 const EXPRESSION_EMOJIS = {
   happy: ["😀", "😃", "😄", "😁", "😆", "🙂", "😊", "🥳", "😆", "🤩"],
   sad: ["😢", "😭", "☹️", "😞", "😔", "🥺", "😿"],
@@ -202,6 +205,16 @@ function updateGame(topExpression, now) {
   }
 }
 
+// Players are assigned left-to-right on screen, so P1 is always the face on
+// the left. Anyone beyond the first two faces is a spectator.
+function assignPlayers(boxes) {
+  const players = [...boxes].sort((a, b) => a.x - b.x).slice(0, 2);
+  players.forEach((box, index) => {
+    box.player = index;
+  });
+  return players;
+}
+
 function setMode(next) {
   mode = next;
   modeButtons.forEach((btn) =>
@@ -288,14 +301,18 @@ function detectLoop() {
         (a, b) => b[1] - a[1]
       )[0];
       spawnDrops(topExpression);
-      return { x, y, width, height, topExpression, expressions };
+      return { x, y, width, height, topExpression, expressions, player: null };
     });
 
     const primary = latestBoxes[0] || null;
     updateMeters(primary ? primary.expressions : null);
 
-    updateRoast(primary ? primary.topExpression : null, now);
-    updateGame(primary ? primary.topExpression : null, now);
+    if (mode === "duel") {
+      assignPlayers(latestBoxes);
+    } else {
+      updateRoast(primary ? primary.topExpression : null, now);
+      updateGame(primary ? primary.topExpression : null, now);
+    }
 
     setTimeout(detect, 0);
   }
@@ -312,12 +329,19 @@ function detectLoop() {
   function render() {
     ctx.clearRect(0, 0, overlay.width, overlay.height);
 
-    latestBoxes.forEach(({ x, y, width, height, topExpression }, index) => {
-      const color = EXPRESSION_COLORS[topExpression] || "#22d3ee";
+    latestBoxes.forEach(({ x, y, width, height, topExpression, player }, index) => {
+      const isPlayer = player !== null;
+      const color = isPlayer
+        ? PLAYER_COLORS[player]
+        : EXPRESSION_COLORS[topExpression] || "#22d3ee";
       ctx.strokeStyle = color;
-      ctx.lineWidth = 2;
+      ctx.lineWidth = isPlayer ? 3 : 2;
       ctx.strokeRect(x, y, width, height);
-      drawBoxLabel(x, y, width, topExpression, color);
+
+      const label = isPlayer
+        ? `${PLAYER_NAMES[player]} · ${topExpression}`
+        : topExpression;
+      drawBoxLabel(x, y, width, label, color);
 
       if (mode === "solo" && index === 0 && roast.text) {
         drawBoxLabel(x, y - 24, width, roast.text, "#fef08a");
